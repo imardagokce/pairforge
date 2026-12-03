@@ -418,4 +418,20 @@ MESSAGES = {
     "{original_name} is already in the chat as a read-only file": (
         "{original_name} zaten sohbette salt okunur dosya olarak var"
     ),
+    "Run one message at a given reasoning effort: /effort low|medium|high <message>": (
+        "Tek bir mesajı verilen akıl yürütme düzeyiyle çalıştır: /effort low|medium|high <mesaj>"
+    ),
+    "Usage: /effort low|medium|high <message>": "Kullanım: /effort low|medium|high <mesaj>",
+    "This model has no reasoning effort setting; sending without it.": (
+        "Bu modelde akıl yürütme düzeyi ayarı yok; ayarsız gönderiliyor."
+    ),
+    "Query the project's graphify code graph and add the answer to the chat": (
+        "Projenin graphify kod grafiğini sorgula ve cevabı sohbete ekle"
+    ),
+    "Usage: /graph <question>": "Kullanım: /graph <soru>",
+    "No code graph found. Install it with: pip install pairforge[graph], then build it with: graphify update .": (  # noqa: E501
+        "Kod grafiği bulunamadı. pip install pairforge[graph] ile kurun, sonra graphify update ."
+        " ile oluşturun."
+    ),
+    "The code graph returned no answer.": "Kod grafiği cevap döndürmedi.",
 }

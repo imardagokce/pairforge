@@ -1,6 +1,7 @@
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlparse
 
 import requests
 
@@ -9,6 +10,7 @@ from aider.i18n import _
 DEFAULT_OLLAMA_BASE = "http://127.0.0.1:11434"
 DEFAULT_LM_STUDIO_BASE = "http://127.0.0.1:1234/v1"
 DEFAULT_LLAMA_CPP_BASE = "http://127.0.0.1:8080/v1"
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "0.0.0.0", "::1")
 
 LOCAL_PREFIXES = ("ollama/", "ollama_chat/", "lm_studio/")
 
@@ -168,6 +170,42 @@ def local_server_addresses():
         ("LM Studio", _env_base("LM_STUDIO_API_BASE", DEFAULT_LM_STUDIO_BASE)),
         ("llama.cpp", _env_base("LLAMA_CPP_API_BASE", DEFAULT_LLAMA_CPP_BASE)),
     ]
+
+
+def local_server_for(model_name):
+    """(name, base_url) of the local server that serves model_name, or None."""
+    addresses = dict(local_server_addresses())
+    if model_name.startswith(("ollama/", "ollama_chat/")):
+        return "Ollama", addresses["Ollama"]
+    if model_name.startswith("lm_studio/"):
+        return "LM Studio", addresses["LM Studio"]
+    base = os.environ.get("OPENAI_API_BASE") or ""
+    if model_name.startswith("openai/") and urlparse(base).hostname in LOCAL_HOSTS:
+        return "llama.cpp", base.rstrip("/")
+    return None
+
+
+def server_down_message(model_name, timeout=2):
+    """What to tell the user when model_name's local server does not answer, else None."""
+    server = local_server_for(model_name)
+    if not server:
+        return None
+    name, base_url = server
+    try:
+        requests.get(base_url, timeout=timeout)
+    except requests.ConnectionError:
+        hints = {
+            "Ollama": _("Start it with: ollama serve"),
+            "LM Studio": _("Start the local server in LM Studio."),
+            "llama.cpp": _("Start it with: llama-server -m <model.gguf>"),
+        }
+        return _(
+            "Could not reach {name} at {base_url}. {hint}\nThen try again, or use /local to"
+            " list the running servers."
+        ).format(name=name, base_url=base_url, hint=hints[name])
+    except requests.RequestException:
+        return None
+    return None
 
 
 def discover_local_servers(timeout=1):

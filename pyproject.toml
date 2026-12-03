@@ -33,6 +33,7 @@ dependencies = { file = "requirements.txt" }
 
 [tool.setuptools.dynamic.optional-dependencies]
 dev = { file = "requirements/requirements-dev.txt" }
+graph = { file = "requirements/requirements-graph.txt" }
 help = { file = "requirements/requirements-help.txt" }
 playwright = { file = "requirements/requirements-playwright.txt" }
 

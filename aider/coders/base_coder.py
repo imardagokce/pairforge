@@ -28,7 +28,7 @@ from typing import List
 
 from rich.console import Console
 
-from aider import __version__, models, prompts, urls, utils
+from aider import __version__, code_graph, models, prompts, urls, utils
 from aider.analytics import Analytics
 from aider.commands import Commands, SwitchCoder
 from aider.exceptions import LiteLLMExceptions
@@ -37,7 +37,7 @@ from aider.i18n import _
 from aider.io import ConfirmGroup, InputOutput
 from aider.linter import Linter
 from aider.llm import litellm
-from aider.local_models import local_model_preset
+from aider.local_models import local_model_preset, server_down_message
 from aider.models import RETRY_TIMEOUT
 from aider.reasoning_tags import (
     REASONING_TAG,
@@ -1602,6 +1602,7 @@ class Coder:
             self.io.tool_output(_("- Use /drop to remove unneeded files from the chat"))
             self.io.tool_output(_("- Use /clear to clear the chat history"))
             self.io.tool_output(_("- Break your code into smaller files"))
+            self.show_context_hints()
             self.io.tool_output(
                 _(
                     "It's probably safe to try and send the request, most providers"
@@ -1666,6 +1667,13 @@ class Coder:
 
                     if ex_info.name == "ContextWindowExceededError":
                         exhausted = True
+                        break
+
+                    down = server_down_message(self.main_model.name)
+                    if down:
+                        # No point in backing off: a local server that is off stays off.
+                        self.mdstream = None
+                        self.io.tool_error(down)
                         break
 
                     should_retry = ex_info.retry
@@ -1834,6 +1842,11 @@ class Coder:
     def reply_completed(self):
         pass
 
+    def show_context_hints(self):
+        self.io.tool_output(_("- Use /compact to summarize the chat history"))
+        self.io.tool_output(_("- Lower --map-tokens to send a smaller repo map"))
+        self.io.tool_output(_("- Switch to a model with a larger context window (/model)"))
+
     def show_exhausted_error(self):
         output_tokens = 0
         if self.partial_response_content:
@@ -1895,6 +1908,9 @@ class Coder:
             res.append(_("- Use /tokens to see token usage."))
             res.append(_("- Use /drop to remove unneeded files from the chat session."))
             res.append(_("- Use /clear to clear the chat history."))
+            res.append(_("- Use /compact to summarize the chat history"))
+            res.append(_("- Lower --map-tokens to send a smaller repo map"))
+            res.append(_("- Switch to a model with a larger context window (/model)"))
             res.append(_("- Break your code into smaller source files."))
 
         res = "".join([line + "\n" for line in res])
@@ -2081,7 +2097,22 @@ class Coder:
         return self.auto_mention_decision(rel_fname)[0] == "add"
 
     def large_file_outline(self, rel_fname, max_tokens):
-        """An outline (class and function lines) of a file, trimmed to max_tokens, or None."""
+        """An outline (class and function lines) of a file, trimmed to max_tokens, or None.
+
+        When the project has a graphify graph, the file's connections follow if they fit.
+        """
+        outline = self._tag_outline(rel_fname, max_tokens)
+        if not outline or not code_graph.is_available(self.root):
+            return outline
+        links = code_graph.explain(self.root, Path(rel_fname).name)
+        if not links:
+            return outline
+        combined = f"{outline.rstrip()}\n\n{links}"
+        if (self.main_model.token_count(combined) or 0) <= max_tokens:
+            return combined
+        return outline
+
+    def _tag_outline(self, rel_fname, max_tokens):
         from aider.repomap import RepoMap
 
         abs_path = self.abs_root_path(rel_fname)

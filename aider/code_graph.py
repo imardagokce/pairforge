@@ -1,0 +1,56 @@
+"""Read-only access to a graphify knowledge graph built for a project.
+
+This module only queries an existing graph. It never builds or extracts one.
+"""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+GRAPHIFY = "graphify"
+TIMEOUT_SECONDS = 60
+
+
+def graph_path(root):
+    return Path(root) / "graphify-out" / "graph.json"
+
+
+def is_available(root):
+    return shutil.which(GRAPHIFY) is not None and graph_path(root).is_file()
+
+
+def _run(root, args):
+    if not is_available(root):
+        return None
+
+    exe = shutil.which(GRAPHIFY)
+    try:
+        proc = subprocess.run(
+            [exe, *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+    if proc.returncode != 0:
+        return None
+
+    output = (proc.stdout or "").strip()
+    return output or None
+
+
+def query(root, question, budget=1500):
+    if question.startswith("-"):
+        return None
+    return _run(root, ["query", question, "--budget", str(budget)])
+
+
+def explain(root, name):
+    if name.startswith("-"):
+        return None
+    return _run(root, ["explain", name])

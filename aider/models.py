@@ -1,3 +1,4 @@
+import copy
 import difflib
 import hashlib
 import importlib.resources
@@ -7,6 +8,7 @@ import os
 import platform
 import sys
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from datetime import datetime
 from pathlib import Path
@@ -364,6 +366,8 @@ model_info_manager = ModelInfoManager()
 
 
 class Model(ModelSettings):
+    effort_pinned = False
+
     def __init__(
         self, model, weak_model=None, editor_model=None, editor_edit_format=None, verbose=False
     ):
@@ -877,6 +881,35 @@ class Model(ModelSettings):
                     self.extra_params["extra_body"] = {}
                 self.extra_params["extra_body"]["reasoning_effort"] = effort
 
+    @contextmanager
+    def one_off_reasoning_effort(self, level):
+        """Use level for the requests made inside the block, then restore the settings.
+
+        Yields False, changing nothing, if the model has no reasoning effort to set.
+        """
+        accepts = bool(self.accepts_settings and "reasoning_effort" in self.accepts_settings)
+        if not accepts and not self.is_local_thinking_model():
+            yield False
+            return
+
+        saved = (
+            copy.deepcopy(self.extra_params),
+            self.auto_reasoning_effort,
+            self.last_auto_effort,
+        )
+        try:
+            if accepts:
+                self.set_reasoning_effort(level)
+            else:
+                # get_reasoning_effort reads the level from the auto fields for these models
+                self.auto_reasoning_effort = True
+                self.last_auto_effort = level
+                self.effort_pinned = True
+            yield True
+        finally:
+            self.extra_params, self.auto_reasoning_effort, self.last_auto_effort = saved
+            self.effort_pinned = False
+
     def apply_auto_reasoning_effort(self, message):
         """Choose a concrete effort level for this message when effort is "auto".
 
@@ -884,7 +917,7 @@ class Model(ModelSettings):
         writes a concrete value, but auto mode stays on. Returns the chosen level,
         or None if auto mode is off or the model does not accept reasoning_effort.
         """
-        if not self.auto_reasoning_effort:
+        if not self.auto_reasoning_effort or self.effort_pinned:
             return None
         if not (self.accepts_settings and "reasoning_effort" in self.accepts_settings):
             if not self.is_local_thinking_model():

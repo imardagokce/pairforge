@@ -12,8 +12,9 @@ import pyperclip
 from PIL import Image, ImageGrab
 from prompt_toolkit.completion import Completion, PathCompleter
 from prompt_toolkit.document import Document
+from rich.syntax import Syntax
 
-from aider import models, prompts
+from aider import code_graph, models, prompts
 from aider.editor import pipe_editor
 from aider.format_settings import format_settings
 from aider.help import Help, install_help_extra
@@ -522,21 +523,17 @@ class Commands:
             self.io.tool_output(_("Nothing to compact."))
             return
 
-        model = self.coder.main_model
-        before = sum(model.token_count(msg) for msg in self.coder.done_messages)
+        before = self.coder.count_message_tokens(self.coder.done_messages)
 
         try:
-            summary = self.coder.summarizer.summarize_all(self.coder.done_messages)
+            summary = self.coder.summarizer.compact(self.coder.done_messages)
         except ValueError as err:
             self.io.tool_error(str(err))
             return
 
-        # keep the user/assistant alternation the same way ChatSummary.summarize does
-        if summary and summary[-1]["role"] != "assistant":
-            summary.append(dict(role="assistant", content="Ok."))
         self.coder.done_messages = summary
 
-        after = sum(model.token_count(msg) for msg in self.coder.done_messages)
+        after = self.coder.count_message_tokens(summary)
         self.io.tool_output(
             _("Compacted chat history: {before} -> {after} tokens.").format(
                 before=before, after=after
@@ -891,7 +888,18 @@ class Commands:
         self.io.tool_output(_("Diff since {commit}...").format(commit=commit_before_message[:7]))
 
         if self.coder.pretty:
-            run_cmd(f"git diff {commit_before_message}")
+            # Rendered in-process, so no shell is involved. Includes uncommitted changes.
+            git = self.coder.repo.repo.git
+            self.io.print(git.diff("--stat", commit_before_message))
+            self.io.console.print(
+                Syntax(
+                    git.diff("--no-color", commit_before_message),
+                    "diff",
+                    theme=self.io.code_theme,
+                    background_color="default",
+                    word_wrap=True,
+                )
+            )
             return
 
         diff = self.coder.repo.diff_commits(
@@ -1927,6 +1935,47 @@ class Commands:
         # Output announcements
         announcements = "\n".join(self.coder.get_announcements())
         self.io.tool_output(announcements)
+
+    def cmd_effort(self, args):
+        "Run one message at a given reasoning effort: /effort low|medium|high <message>"
+        level, _sep, message = args.strip().partition(" ")
+        level = level.lower()
+        message = message.strip()
+        if level not in ("low", "medium", "high") or not message:
+            self.io.tool_error(_("Usage: /effort low|medium|high <message>"))
+            return
+
+        with self.coder.main_model.one_off_reasoning_effort(level) as supported:
+            if not supported:
+                self.io.tool_warning(
+                    _("This model has no reasoning effort setting; sending without it.")
+                )
+            self.coder.run(with_message=message, preproc=True)
+
+    def cmd_graph(self, args):
+        "Query the project's graphify code graph and add the answer to the chat"
+        question = args.strip()
+        if not question:
+            self.io.tool_error(_("Usage: /graph <question>"))
+            return
+        root = self.coder.root
+        if not code_graph.is_available(root):
+            self.io.tool_error(
+                _(
+                    "No code graph found. Install it with: pip install pairforge[graph], then"
+                    " build it with: graphify update ."
+                )
+            )
+            return
+        answer = code_graph.query(root, question)
+        if not answer:
+            self.io.tool_warning(_("The code graph returned no answer."))
+            return
+        self.io.tool_output(answer)
+        self.coder.cur_messages += [
+            dict(role="user", content=prompts.graph_answer.format(question=question) + answer),
+            dict(role="assistant", content="Ok."),
+        ]
 
     def completions_permissions(self):
         return list(MODES + TRUST_ACTIONS)

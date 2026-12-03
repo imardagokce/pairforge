@@ -21,15 +21,15 @@ What the inherited codebase already provides (found by mapping the source), so w
 - [x] Discover running local servers (Ollama, LM Studio, llama.cpp server) and list their models. **Done** (`/local` checks all three at once; `/ollama` still lists Ollama alone)
 - [x] `--local [MODEL]` quick start: finds a local server, prefers coding models, then the largest, uses the whole edit format for models without known settings, and turns on `auto` permission mode unless told otherwise. The Ollama context size was already set per request (`num_ctx`). **Done**
 - [x] Per-model presets for common local models (context window, edit format, token limits). **Done** (`ollama/`, `ollama_chat/` and `lm_studio/` names of qwen, deepseek, llama, gemma, phi, mistral and codellama families: context window when the model has no known info, diff for 14B and up, whole below, `think` reasoning tag for qwen3 and deepseek-r1)
-- [ ] Clear, actionable errors when the server is down or the context window is too small. **Planned**
+- [x] Clear, actionable errors when the server is down or the context window is too small. **Done** (a local server that does not answer is named with its address and how to start it, without retry backoff; token limit messages suggest `/compact`, `--map-tokens` and a larger model)
 
 ### 2. Automatic compaction
 **Goal:** long sessions stay usable without the user managing context.
 - [x] Trigger compaction automatically at a configurable fraction of the context window, instead of only at a fixed history token limit. **Done** (`--auto-compact-at PERCENT`, default 75: before each send, if the whole prompt passes that share of the window, the history is summarized to the room left)
 - [x] A manual `/compact` command, plus a visible notice of what was summarized. **Done**
 - [x] `/autocompact [N | N% | default]` to set the auto-summarize threshold during a session. **Done**
-- [ ] Keep recent turns and file edits verbatim; summarize only older discussion. **Planned**
-- [ ] Tests covering summary quality limits and token accounting. **Planned**
+- [x] Keep recent turns and file edits verbatim; summarize only older discussion. **Done** (the last two turns stay as they are, in auto compaction and `/compact`, unless they alone exceed the room left)
+- [x] Tests covering summary quality limits and token accounting. **Done** (`tests/basic/test_roadmap_items.py`, `test_auto_compact.py`; `/compact` and auto compaction count tokens the same way)
 
 ### 3. Automatic effort level
 **Goal:** the tool chooses how much reasoning a task needs.
@@ -37,7 +37,7 @@ What the inherited codebase already provides (found by mapping the source), so w
 - [x] Respect models that do not support the parameter (no error). **Done**
 - [x] Effort chosen per model by default: `auto` for models that accept a reasoning effort and for local thinking models, unless `--reasoning-effort` is given. **Done**
 - [x] Show the chosen level in the status line. **Done**
-- [ ] Allow an override per message. **In progress** (a line is printed when the level changes; per-message override is still to do)
+- [x] Allow an override per message. **Done** (`/effort low|medium|high <message>`)
 
 ### 4. Language support
 **Goal:** a first-class experience in more languages.
@@ -47,10 +47,10 @@ What the inherited codebase already provides (found by mapping the source), so w
 
 ### 5. Terminal interface
 **Goal:** a polished, consistent and pleasant terminal experience.
-- [ ] A design pass: color theme, spacing and consistent message styles (user, assistant, tool, error). **Planned**
-- [ ] Better diff and edit presentation. **Planned**
+- [ ] A design pass: color theme, spacing and consistent message styles (user, assistant, tool, error). **In progress** (themes set the message colors; spacing and layout are still to do)
+- [x] Better diff and edit presentation. **Done** (`/diff` shows a per-file summary, then a highlighted diff rendered without a shell)
 - [x] A status line under the prompt showing model, context usage, effort and git state (`--no-status-line` turns it off). **Done**
-- [ ] Accessible themes (light, dark, high contrast) and a no-color mode. **Planned**
+- [x] Accessible themes (light, dark, high contrast) and a no-color mode. **Done** (`--theme`; explicit `--*-color` options win; `NO_COLOR` also works)
 
 ### 6. Feature pruning
 **Goal:** remove what we do not use so the codebase is smaller and easier to change.
@@ -62,7 +62,7 @@ What the inherited codebase already provides (found by mapping the source), so w
 **Goal:** make pairforge a clearly separate product.
 - [x] Command and distribution renamed: `pairforge` is the command (`aider` kept as an alias), the distribution is `pairforge`. The import package stays `aider` so upstream fixes still cherry-pick cleanly. **Done**
 - [x] Update documentation, badges and entry points to match. **Done**
-- [ ] Keep `LICENSE.txt`, `NOTICE` and attribution to the original project intact. **Planned**
+- [x] Keep `LICENSE.txt`, `NOTICE` and attribution to the original project intact. **Done** (both files ship in the wheel and sdist)
 
 ### 8. Fewer prompts and trusted folders
 **Goal:** stop asking permission for harmless reads, and ask once for the thing that matters: whether to trust a folder.
@@ -71,7 +71,7 @@ What the inherited codebase already provides (found by mapping the source), so w
 - [x] `/permissions trust` and `/permissions untrust` change a folder's trust during a session, so a "no" answer is not permanent. **Done**
 - [x] Respect the model's context size: add small files in full, and give an outline for large ones instead of overflowing small local models or wasting paid tokens. **Done** (in auto mode a mentioned file that fits in 25% of the context window is added in full; a larger one is sent as an outline of its classes and functions, built from the repo map, with a note to `/add` it for editing)
 - [x] No routine questions in auto mode: creating the git repo, updating `.gitignore`, opening documentation links (printed instead), sending a request near the context limit, `/lint` fixes and creating files named in `/add`. The analytics opt-in question is gone (off unless `--analytics`). Installing packages still asks. **Done**
-- [ ] Optional graphify integration (an install extra, not a hard dependency) so reading a folder or file uses a code graph and targeted queries rather than raw file contents. **Planned**
+- [x] Optional graphify integration (an install extra, not a hard dependency) so reading a folder or file uses a code graph and targeted queries rather than raw file contents. **Done** (`pip install pairforge[graph]`; `/graph <question>`; large-file outlines add the file's connections when `graphify-out/graph.json` exists. pairforge never builds the graph itself)
 
 ### 9. Plan-first workflow
 **Goal:** for larger tasks, work the way a careful engineer does: plan, split the work, then code.

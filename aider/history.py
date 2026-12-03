@@ -5,6 +5,9 @@ from aider.dump import dump  # noqa: F401
 
 
 class ChatSummary:
+    # Most recent user turns (with their replies and edits) that stay verbatim
+    keep_turns = 2
+
     def __init__(self, models=None, max_tokens=1024):
         if not models:
             raise ValueError("At least one model must be provided")
@@ -26,17 +29,49 @@ class ChatSummary:
 
     def summarize(self, messages, depth=0, max_tokens=None):
         """Summarize messages to fit max_tokens (default: this summarizer's own limit)."""
-        if max_tokens is None:
-            messages = self.summarize_real(messages)
-        else:
-            saved = self.max_tokens
+        saved = self.max_tokens
+        if max_tokens is not None:
             self.max_tokens = max_tokens
-            try:
-                messages = self.summarize_real(messages)
-            finally:
-                self.max_tokens = saved
+        try:
+            messages = self._summarize_older(messages)
+        finally:
+            self.max_tokens = saved
+        return self._end_with_reply(messages)
+
+    def compact(self, messages):
+        """Summarize everything older than the recent turns, even if it all still fits."""
+        head, recent = self.split_recent(messages, self.max_tokens * 3 // 4)
+        return self._end_with_reply(self._end_with_reply(self.summarize_all(head)) + recent)
+
+    def split_recent(self, messages, budget):
+        """Split into (older, recent), where recent is at most keep_turns turns within budget.
+
+        recent is empty when even the last turn does not fit, or nothing would be left older.
+        """
+        starts = [i for i, msg in enumerate(messages) if msg["role"] == "user"]
+        for turns in range(self.keep_turns, 0, -1):
+            if len(starts) < turns or starts[-turns] == 0:
+                continue
+            split = starts[-turns]
+            if sum(tokens for tokens, _msg in self.tokenize(messages[split:])) <= budget:
+                return messages[:split], messages[split:]
+        return messages, []
+
+    def _summarize_older(self, messages):
+        if not self.too_big(messages):
+            return self.summarize_real(messages)
+
+        head, recent = self.split_recent(messages, self.max_tokens * 3 // 4)
+        if not recent:
+            return self.summarize_real(messages)
+
+        self.max_tokens -= sum(tokens for tokens, _msg in self.tokenize(recent))
+        return self._end_with_reply(self.summarize_real(head)) + recent
+
+    @staticmethod
+    def _end_with_reply(messages):
         if messages and messages[-1]["role"] != "assistant":
-            messages.append(dict(role="assistant", content="Ok."))
+            messages = messages + [dict(role="assistant", content="Ok.")]
         return messages
 
     def summarize_real(self, messages, depth=0):

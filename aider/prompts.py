@@ -63,3 +63,5 @@ Start the summary with "I asked you...".
 """
 
 summary_prefix = "I spoke to you previously about a number of things.\n"
+
+graph_answer = "Here is what the project's code graph says about: {question}\n\n"

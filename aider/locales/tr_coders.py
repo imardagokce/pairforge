@@ -229,4 +229,13 @@ MESSAGES = {
         "{fname} tamamen eklemek için çok büyük ({tokens:,} belirteç); "
         "bunun yerine ana hatları gönderildi. Düzenlemek için /add kullanın."
     ),
+    "- Use /compact to summarize the chat history": (
+        "- Sohbet geçmişini özetlemek için /compact kullanın"
+    ),
+    "- Lower --map-tokens to send a smaller repo map": (
+        "- Daha küçük bir depo haritası için --map-tokens değerini düşürün"
+    ),
+    "- Switch to a model with a larger context window (/model)": (
+        "- Context penceresi daha büyük bir modele geçin (/model)"
+    ),
 }

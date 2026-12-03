@@ -11,6 +11,8 @@ def fake_token_count(messages):
     """One token per character of message content, so sizes are easy to reason about."""
     if isinstance(messages, str):
         return len(messages)
+    if isinstance(messages, dict):
+        messages = [messages]
     return sum(len(m.get("content") or "") for m in messages)
 
 
