@@ -99,6 +99,8 @@ def test_theme_supplies_defaults_only():
     assert args.user_input_color == "#FFFFFF"
     assert themed("--dark-mode").code_theme == "monokai"
     assert themed("--theme", "no-color").pretty is False
+    explicit = themed("--theme", "dark", "--tool-error-color", "#FF2222")
+    assert explicit.tool_error_color == "#FF2222"
 
 
 def test_pretty_diff_shows_summary_then_highlighted_diff():

@@ -35,6 +35,10 @@ def apply_theme(args, parser):
     if name == "no-color":
         args.pretty = False
         return
+    # Options that took their default: not given on the command line, env or a config file
+    defaulted = parser.get_source_to_settings_dict().get("defaults", {})
     for option, value in THEMES.get(name, {}).items():
-        if getattr(args, option) == parser.get_default(option):
+        default = parser.get_default(option)
+        flag = "--" + option.replace("_", "-")
+        if getattr(args, option) == default and (default is None or flag in defaulted):
             setattr(args, option, value)
