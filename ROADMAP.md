@@ -37,7 +37,7 @@ What the inherited codebase already provides (found by mapping the source), so w
 - [x] Respect models that do not support the parameter (no error). **Done**
 - [x] Effort chosen per model by default: `auto` for models that accept a reasoning effort and for local thinking models, unless `--reasoning-effort` is given. **Done**
 - [x] Show the chosen level in the status line. **Done**
-- [x] Allow an override per message. **Done** (`/effort low|medium|high <message>`)
+- [x] Allow an override per message. **Done** (`/effort low|medium|high <message>`; `/effort auto` lets the model pick the level, for one message or the session)
 
 ### 4. Language support
 **Goal:** a first-class experience in more languages.

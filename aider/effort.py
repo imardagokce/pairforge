@@ -75,6 +75,35 @@ def _contains_any(message, patterns):
     return any(p.search(message) for p in patterns)
 
 
+CLASSIFY_MAX_CHARS = 2000
+
+_CLASSIFY_PROMPT = (
+    "You rate how much reasoning a message to a coding assistant needs. The message may be in"
+    " any language.\n"
+    "low: greetings, small talk, trivial edits such as typos or renames.\n"
+    "medium: ordinary questions and small, clear code changes.\n"
+    "high: debugging, finding a cause, design, refactoring, security, performance or anything"
+    " with several steps.\n"
+    "Do not answer the message. Reply with exactly one word: low, medium or high."
+)
+
+
+def classify_messages(message: str) -> list:
+    """Chat messages asking a model to rate the effort a user message needs."""
+    return [
+        dict(role="system", content=_CLASSIFY_PROMPT),
+        dict(role="user", content=(message or "")[:CLASSIFY_MAX_CHARS]),
+    ]
+
+
+def parse_level(reply):
+    """The first level named in a model reply, or None."""
+    if not isinstance(reply, str):
+        return None
+    match = re.search(r"\b(low|medium|high)\b", reply, re.IGNORECASE)
+    return match.group(1).lower() if match else None
+
+
 def choose_reasoning_effort(message: str) -> str:
     """Return "low", "medium" or "high" for a user message.
 

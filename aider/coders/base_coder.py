@@ -1033,7 +1033,10 @@ class Coder:
         self.current_user_message = user_message
 
         previous_auto_effort = self.main_model.last_auto_effort
-        auto_effort = self.main_model.apply_auto_reasoning_effort(user_message)
+        auto_effort = None
+        # Slash and shell commands are not requests to rate
+        if not (self.commands and self.commands.is_command(user_message)):
+            auto_effort = self.main_model.apply_auto_reasoning_effort(user_message)
         if auto_effort and auto_effort != previous_auto_effort:
             self.io.tool_output(_("Auto effort: {effort}").format(effort=auto_effort))
 

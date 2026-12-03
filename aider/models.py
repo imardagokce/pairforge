@@ -20,7 +20,13 @@ from PIL import Image
 
 from aider import __version__
 from aider.dump import dump  # noqa: F401
-from aider.effort import AUTO, choose_reasoning_effort
+from aider.effort import (
+    AUTO,
+    LEVELS,
+    choose_reasoning_effort,
+    classify_messages,
+    parse_level,
+)
 from aider.llm import litellm
 from aider.local_models import local_model_preset
 from aider.openrouter import OpenRouterModelManager
@@ -383,6 +389,10 @@ class Model(ModelSettings):
         # Reasoning effort "auto": pick low/medium/high per message (see effort.py)
         self.auto_reasoning_effort = False
         self.last_auto_effort = None
+        # With auto on: ask a model for the level instead of using the keyword rules
+        self.model_picks_effort = False
+        self.rating_effort = False
+        self.last_num_ctx = 0
 
         # Find the extra settings
         self.extra_model_settings = next(
@@ -864,6 +874,7 @@ class Model(ModelSettings):
         if effort is not None and str(effort).strip().lower() == AUTO:
             self.auto_reasoning_effort = True
             self.last_auto_effort = None
+            self.model_picks_effort = False
             return
 
         if effort is not None:
@@ -881,6 +892,25 @@ class Model(ModelSettings):
                     self.extra_params["extra_body"] = {}
                 self.extra_params["extra_body"]["reasoning_effort"] = effort
 
+    def has_reasoning_effort(self):
+        """Whether an effort level changes anything for this model."""
+        accepts = bool(self.accepts_settings and "reasoning_effort" in self.accepts_settings)
+        return accepts or self.is_local_thinking_model()
+
+    def pick_effort_with_model(self, message):
+        """Ask the weak model which level the message needs; keyword rules if that fails."""
+        picker = self.weak_model or self
+        try:
+            # "low" keeps the rating itself quick (and adds /no_think on local qwen3)
+            picker.rating_effort = True
+            with picker.one_off_reasoning_effort(LEVELS[0]):
+                level = parse_level(picker.simple_send_with_retries(classify_messages(message)))
+        except Exception:
+            level = None
+        finally:
+            picker.rating_effort = False
+        return level or choose_reasoning_effort(message)
+
     @contextmanager
     def one_off_reasoning_effort(self, level):
         """Use level for the requests made inside the block, then restore the settings.
@@ -888,7 +918,7 @@ class Model(ModelSettings):
         Yields False, changing nothing, if the model has no reasoning effort to set.
         """
         accepts = bool(self.accepts_settings and "reasoning_effort" in self.accepts_settings)
-        if not accepts and not self.is_local_thinking_model():
+        if not self.has_reasoning_effort():
             yield False
             return
 
@@ -919,15 +949,16 @@ class Model(ModelSettings):
         """
         if not self.auto_reasoning_effort or self.effort_pinned:
             return None
+        if not self.has_reasoning_effort():
+            return None
+        choose = self.pick_effort_with_model if self.model_picks_effort else choose_reasoning_effort
         if not (self.accepts_settings and "reasoning_effort" in self.accepts_settings):
-            if not self.is_local_thinking_model():
-                return None
             # Local thinking models take no reasoning_effort parameter; the level is kept
             # so send_completion can add /no_think on "low" and the status line can show it.
-            self.last_auto_effort = choose_reasoning_effort(message)
+            self.last_auto_effort = choose(message)
             return self.last_auto_effort
 
-        level = choose_reasoning_effort(message)
+        level = choose(message)
         self.set_reasoning_effort(level)
         self.auto_reasoning_effort = True
         self.last_auto_effort = level
@@ -1153,11 +1184,21 @@ class Model(ModelSettings):
             kwargs["tool_choice"] = {"type": "function", "function": {"name": function["name"]}}
         if self.extra_params:
             kwargs.update(self.extra_params)
+        low_qwen3 = self.is_local_qwen3() and self.get_reasoning_effort() == "low"
+        # Newer Ollama ignores the /no_think text and only obeys the think parameter
+        if low_qwen3 and self.is_ollama():
+            kwargs["think"] = False
+        rating = self.rating_effort
         if self.is_ollama() and "num_ctx" not in kwargs:
             num_ctx = int(self.token_count(messages) * 1.25) + 8192
             max_input_tokens = self.info.get("max_input_tokens")
             if max_input_tokens:
                 num_ctx = min(num_ctx, max_input_tokens)
+            # Ollama reloads the model when num_ctx changes, so a short rating request
+            # reuses the size of the previous one
+            if rating:
+                num_ctx = max(num_ctx, self.last_num_ctx)
+            self.last_num_ctx = num_ctx
             kwargs["num_ctx"] = num_ctx
         key = json.dumps(kwargs, sort_keys=True).encode()
 
@@ -1169,7 +1210,7 @@ class Model(ModelSettings):
         if self.verbose:
             dump(kwargs)
 
-        if self.is_local_qwen3() and self.get_reasoning_effort() == "low":
+        if low_qwen3:
             messages = append_no_think(messages)
         kwargs["messages"] = messages
 

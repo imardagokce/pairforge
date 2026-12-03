@@ -1936,20 +1936,42 @@ class Commands:
         announcements = "\n".join(self.coder.get_announcements())
         self.io.tool_output(announcements)
 
+    def completions_effort(self):
+        return ["auto", "low", "medium", "high"]
+
     def cmd_effort(self, args):
-        "Run one message at a given reasoning effort: /effort low|medium|high <message>"
-        level, _sep, message = args.strip().partition(" ")
-        level = level.lower()
-        message = message.strip()
-        if level not in ("low", "medium", "high") or not message:
-            self.io.tool_error(_("Usage: /effort low|medium|high <message>"))
+        "Set reasoning effort, or use it for one message: /effort auto|low|medium|high [message]"
+        model = self.coder.main_model
+        parts = args.strip().split(None, 1)
+        if not parts:
+            self.cmd_reasoning_effort("")
             return
 
-        with self.coder.main_model.one_off_reasoning_effort(level) as supported:
-            if not supported:
-                self.io.tool_warning(
-                    _("This model has no reasoning effort setting; sending without it.")
-                )
+        level = parts[0].lower()
+        message = parts[1].strip() if len(parts) > 1 else ""
+        if level not in ("auto", "low", "medium", "high"):
+            self.io.tool_error(_("Usage: /effort auto|low|medium|high [message]"))
+            return
+
+        if not model.has_reasoning_effort():
+            self.io.tool_warning(
+                _("This model has no reasoning effort setting; sending without it.")
+            )
+            if message:
+                self.coder.run(with_message=message, preproc=True)
+            return
+
+        if not message:
+            model.set_reasoning_effort(level)
+            model.model_picks_effort = level == "auto"
+            self.io.tool_output(_("Set reasoning effort to {value}").format(value=level))
+            return
+
+        if level == "auto":
+            level = model.pick_effort_with_model(message)
+            self.io.tool_output(_("Auto effort: {effort}").format(effort=level))
+
+        with model.one_off_reasoning_effort(level):
             self.coder.run(with_message=message, preproc=True)
 
     def cmd_graph(self, args):

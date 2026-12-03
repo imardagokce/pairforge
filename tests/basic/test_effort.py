@@ -1,5 +1,7 @@
 import unittest
+from unittest.mock import MagicMock, patch
 
+from aider.commands import Commands
 from aider.effort import AUTO, choose_reasoning_effort
 from aider.models import Model
 
@@ -186,3 +188,46 @@ class TestModelAutoReasoningEffort(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestModelPicksEffort(unittest.TestCase):
+    def make_model(self):
+        model = Model("ollama_chat/qwen3:14b")
+        model.set_reasoning_effort("auto")
+        model.model_picks_effort = True
+        return model
+
+    def pick(self, reply, message="hello"):
+        model = self.make_model()
+        with patch.object(Model, "simple_send_with_retries", return_value=reply):
+            return model.apply_auto_reasoning_effort(message)
+
+    def test_model_reply_wins_over_keywords(self):
+        self.assertEqual(self.pick("High."), "high")
+
+    def test_unusable_reply_falls_back_to_keywords(self):
+        for reply in (None, "no idea", MagicMock()):
+            self.assertEqual(self.pick(reply), "low")
+
+    def test_failed_call_falls_back_to_keywords(self):
+        model = self.make_model()
+        with patch.object(Model, "simple_send_with_retries", side_effect=RuntimeError):
+            self.assertEqual(model.apply_auto_reasoning_effort("debug this"), "high")
+
+    def test_command_sets_mode_and_runs_one_off(self):
+        model = Model("ollama_chat/qwen3:14b")
+        coder = MagicMock(main_model=model)
+        commands = Commands(MagicMock(), coder)
+
+        commands.cmd_effort("auto")
+        self.assertTrue(model.auto_reasoning_effort and model.model_picks_effort)
+
+        model.set_reasoning_effort("auto")
+        self.assertFalse(model.model_picks_effort)
+
+        seen = []
+        coder.run.side_effect = lambda **kwargs: seen.append(model.last_auto_effort)
+        with patch.object(Model, "simple_send_with_retries", return_value="high"):
+            commands.cmd_effort("auto find the cause")
+        self.assertEqual(seen, ["high"])
+        self.assertIsNone(model.last_auto_effort)

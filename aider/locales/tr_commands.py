@@ -418,10 +418,10 @@ MESSAGES = {
     "{original_name} is already in the chat as a read-only file": (
         "{original_name} zaten sohbette salt okunur dosya olarak var"
     ),
-    "Run one message at a given reasoning effort: /effort low|medium|high <message>": (
-        "Tek bir mesajı verilen akıl yürütme düzeyiyle çalıştır: /effort low|medium|high <mesaj>"
+    "Set reasoning effort, or use it for one message: /effort auto|low|medium|high [message]": (
+        "Akıl yürütme düzeyini ayarla veya tek mesajda kullan: /effort auto|low|medium|high [mesaj]"
     ),
-    "Usage: /effort low|medium|high <message>": "Kullanım: /effort low|medium|high <mesaj>",
+    "Usage: /effort auto|low|medium|high [message]": "Kullanım: /effort auto|low|medium|high [mesaj]",
     "This model has no reasoning effort setting; sending without it.": (
         "Bu modelde akıl yürütme düzeyi ayarı yok; ayarsız gönderiliyor."
     ),
