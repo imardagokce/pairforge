@@ -1962,8 +1962,8 @@ class Commands:
         if not code_graph.is_available(root):
             self.io.tool_error(
                 _(
-                    "No code graph found. Install it with: pip install pairforge[graph], then"
-                    " build it with: graphify update ."
+                    "No code graph found. Install graphify (pip install graphifyy), then build"
+                    " it with: graphify update ."
                 )
             )
             return

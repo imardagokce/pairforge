@@ -10,7 +10,7 @@ from aider.commands import Commands
 from aider.history import ChatSummary
 from aider.io import InputOutput
 from aider.models import Model
-from aider.themes import apply_theme
+from aider.themes import THEMES, apply_theme
 from aider.utils import GitTemporaryDirectory
 
 
@@ -123,3 +123,29 @@ def test_pretty_diff_shows_summary_then_highlighted_diff():
 
         assert "1 file changed" in io.print.call_args.args[0]
         assert "+a = 2" in io.console.print.call_args.args[0].code
+
+
+def test_every_theme_sets_every_message_style():
+    styles = {
+        "user_input_color",
+        "assistant_output_color",
+        "tool_output_color",
+        "tool_warning_color",
+        "tool_error_color",
+        "code_theme",
+        "completion_menu_color",
+        "completion_menu_bg_color",
+        "completion_menu_current_color",
+        "completion_menu_current_bg_color",
+    }
+    for name, theme in THEMES.items():
+        assert set(theme) == styles, name
+
+
+def test_typed_mode_flag_beats_configured_theme(monkeypatch, tmp_path):
+    config = tmp_path / "conf.yml"
+    config.write_text("theme: light")
+    parser = get_parser([str(config)], None)
+    args = parser.parse_args(["--dark-mode"])
+    apply_theme(args, parser)
+    assert args.code_theme == "monokai"

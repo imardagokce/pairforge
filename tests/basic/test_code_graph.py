@@ -1,4 +1,5 @@
 import subprocess
+import sysconfig
 import tempfile
 import unittest
 from pathlib import Path
@@ -175,3 +176,9 @@ class TestCodeGraph(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_finds_graphify_installed_next_to_pairforge():
+    with patch("aider.code_graph.shutil.which", return_value="x") as which:
+        assert code_graph.executable() == "x"
+    assert which.call_args.kwargs["path"].startswith(sysconfig.get_path("scripts"))

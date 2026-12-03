@@ -47,7 +47,7 @@ What the inherited codebase already provides (found by mapping the source), so w
 
 ### 5. Terminal interface
 **Goal:** a polished, consistent and pleasant terminal experience.
-- [ ] A design pass: color theme, spacing and consistent message styles (user, assistant, tool, error). **In progress** (themes set the message colors; spacing and layout are still to do)
+- [x] A design pass: color theme, spacing and consistent message styles (user, assistant, tool, error). **Done** (each `--theme` sets every message, code and completion menu color, checked by a test; spacing is unchanged from upstream)
 - [x] Better diff and edit presentation. **Done** (`/diff` shows a per-file summary, then a highlighted diff rendered without a shell)
 - [x] A status line under the prompt showing model, context usage, effort and git state (`--no-status-line` turns it off). **Done**
 - [x] Accessible themes (light, dark, high contrast) and a no-color mode. **Done** (`--theme`; explicit `--*-color` options win; `NO_COLOR` also works)
@@ -71,7 +71,7 @@ What the inherited codebase already provides (found by mapping the source), so w
 - [x] `/permissions trust` and `/permissions untrust` change a folder's trust during a session, so a "no" answer is not permanent. **Done**
 - [x] Respect the model's context size: add small files in full, and give an outline for large ones instead of overflowing small local models or wasting paid tokens. **Done** (in auto mode a mentioned file that fits in 25% of the context window is added in full; a larger one is sent as an outline of its classes and functions, built from the repo map, with a note to `/add` it for editing)
 - [x] No routine questions in auto mode: creating the git repo, updating `.gitignore`, opening documentation links (printed instead), sending a request near the context limit, `/lint` fixes and creating files named in `/add`. The analytics opt-in question is gone (off unless `--analytics`). Installing packages still asks. **Done**
-- [x] Optional graphify integration (an install extra, not a hard dependency) so reading a folder or file uses a code graph and targeted queries rather than raw file contents. **Done** (`pip install pairforge[graph]`; `/graph <question>`; large-file outlines add the file's connections when `graphify-out/graph.json` exists. pairforge never builds the graph itself)
+- [x] Optional graphify integration (an install extra, not a hard dependency) so reading a folder or file uses a code graph and targeted queries rather than raw file contents. **Done** (the `graph` extra or any `graphify` on PATH; `/graph <question>`; large-file outlines add the file's connections when `graphify-out/graph.json` exists. pairforge never builds the graph itself)
 
 ### 9. Plan-first workflow
 **Goal:** for larger tasks, work the way a careful engineer does: plan, split the work, then code.

@@ -3,8 +3,10 @@
 This module only queries an existing graph. It never builds or extracts one.
 """
 
+import os
 import shutil
 import subprocess
+import sysconfig
 from pathlib import Path
 
 GRAPHIFY = "graphify"
@@ -15,15 +17,21 @@ def graph_path(root):
     return Path(root) / "graphify-out" / "graph.json"
 
 
+def executable():
+    """graphify from pairforge's own environment (the graph extra), else from PATH."""
+    path = os.pathsep.join([sysconfig.get_path("scripts"), os.environ.get("PATH", "")])
+    return shutil.which(GRAPHIFY, path=path)
+
+
 def is_available(root):
-    return shutil.which(GRAPHIFY) is not None and graph_path(root).is_file()
+    return executable() is not None and graph_path(root).is_file()
 
 
 def _run(root, args):
     if not is_available(root):
         return None
 
-    exe = shutil.which(GRAPHIFY)
+    exe = executable()
     try:
         proc = subprocess.run(
             [exe, *args],

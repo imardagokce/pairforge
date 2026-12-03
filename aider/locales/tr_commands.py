@@ -429,8 +429,8 @@ MESSAGES = {
         "Projenin graphify kod grafiğini sorgula ve cevabı sohbete ekle"
     ),
     "Usage: /graph <question>": "Kullanım: /graph <soru>",
-    "No code graph found. Install it with: pip install pairforge[graph], then build it with: graphify update .": (  # noqa: E501
-        "Kod grafiği bulunamadı. pip install pairforge[graph] ile kurun, sonra graphify update ."
+    "No code graph found. Install graphify (pip install graphifyy), then build it with: graphify update .": (  # noqa: E501
+        "Kod grafiği bulunamadı. graphify'ı kurun (pip install graphifyy), sonra graphify update ."
         " ile oluşturun."
     ),
     "The code graph returned no answer.": "Kod grafiği cevap döndürmedi.",
