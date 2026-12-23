@@ -1190,10 +1190,13 @@ class Model(ModelSettings):
             kwargs["think"] = False
         rating = self.rating_effort
         if self.is_ollama() and "num_ctx" not in kwargs:
-            num_ctx = int(self.token_count(messages) * 1.25) + 8192
+            prompt_tokens = int(self.token_count(messages) * 1.25)
+            num_ctx = prompt_tokens + 8192
             max_input_tokens = self.info.get("max_input_tokens")
             if max_input_tokens:
-                num_ctx = min(num_ctx, max_input_tokens)
+                # The listed window can be far below the real one (llama3.1 is listed at
+                # 8192), so never cap below what the prompt needs: Ollama truncates it
+                num_ctx = max(min(num_ctx, max_input_tokens), prompt_tokens + 1024)
             # Ollama reloads the model when num_ctx changes, so a short rating request
             # reuses the size of the previous one
             if rating:

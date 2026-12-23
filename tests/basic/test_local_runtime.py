@@ -9,7 +9,7 @@ class TestOllamaNumCtxCap(unittest.TestCase):
     @patch("aider.models.litellm.completion")
     @patch.object(Model, "token_count")
     def test_num_ctx_capped_at_max_input_tokens(self, mock_token_count, mock_completion):
-        mock_token_count.return_value = 30000
+        mock_token_count.return_value = 24000
 
         model = Model("ollama_chat/qwen2.5-coder:7b")
         self.assertEqual(model.info.get("max_input_tokens"), 32768)
@@ -18,6 +18,16 @@ class TestOllamaNumCtxCap(unittest.TestCase):
         model.send_completion(messages, functions=None, stream=False)
 
         self.assertEqual(mock_completion.call_args.kwargs["num_ctx"], 32768)
+
+    @patch("aider.models.litellm.completion")
+    @patch.object(Model, "token_count")
+    def test_num_ctx_cap_never_truncates_the_prompt(self, mock_token_count, mock_completion):
+        mock_token_count.return_value = 40000
+
+        model = Model("ollama_chat/qwen2.5-coder:7b")
+        model.send_completion([{"role": "user", "content": "Hello"}], None, stream=False)
+
+        self.assertEqual(mock_completion.call_args.kwargs["num_ctx"], 40000 * 1.25 + 1024)
 
     @patch("aider.models.litellm.completion")
     @patch.object(Model, "token_count")
