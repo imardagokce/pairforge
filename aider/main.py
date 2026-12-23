@@ -407,6 +407,18 @@ def sanity_check_repo(repo, io):
     return False
 
 
+def run_message(coder, io, message):
+    """Run one message, retrying it in the whole edit format if the coder asks for that."""
+    coder.allow_format_fallback = True
+    try:
+        coder.run(with_message=message)
+    except SwitchCoder as switch:
+        if not switch.retry_message:
+            raise
+        coder = Coder.create(io=io, from_coder=coder, **switch.kwargs)
+        coder.run(with_message=switch.retry_message)
+
+
 def main(argv=None, input=None, output=None, force_git_root=None, return_coder=False):
     report_uncaught_exceptions()
 
@@ -1090,7 +1102,7 @@ def main(argv=None, input=None, output=None, force_git_root=None, return_coder=F
         io.add_to_input_history(args.message)
         io.tool_output()
         try:
-            coder.run(with_message=args.message)
+            run_message(coder, io, args.message)
         except SwitchCoder:
             pass
         analytics.event("exit", reason="Completed --message")
@@ -1100,7 +1112,7 @@ def main(argv=None, input=None, output=None, force_git_root=None, return_coder=F
         try:
             message_from_file = io.read_text(args.message_file)
             io.tool_output()
-            coder.run(with_message=message_from_file)
+            run_message(coder, io, message_from_file)
         except FileNotFoundError:
             io.tool_error(
                 _("Message file not found: {message_file}").format(message_file=args.message_file)
@@ -1122,9 +1134,12 @@ def main(argv=None, input=None, output=None, force_git_root=None, return_coder=F
     analytics.event("cli session", main_model=main_model, edit_format=main_model.edit_format)
 
     retry_message = None
+    fallback_used = False
     while True:
         try:
             coder.ok_to_warm_cache = bool(args.cache_keepalive_pings)
+            # The edit format fallback happens at most once per session
+            coder.allow_format_fallback = not fallback_used
             if retry_message is not None:
                 # A SwitchCoder carried a user request to re-run once in the new coder.
                 message, retry_message = retry_message, None
@@ -1147,6 +1162,7 @@ def main(argv=None, input=None, output=None, force_git_root=None, return_coder=F
 
             coder = Coder.create(**kwargs)
             retry_message = switch.retry_message
+            fallback_used = fallback_used or bool(retry_message)
 
             if switch.kwargs.get("show_announcements") is not False:
                 coder.show_announcements()

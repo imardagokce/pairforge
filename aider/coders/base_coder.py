@@ -88,6 +88,9 @@ all_fences = [
 
 
 class Coder:
+    # Set by main() on the coder it drives. Editor, one-off and scripted coders leave it off,
+    # because they have nothing that would handle the switch.
+    allow_format_fallback = False
     abs_fnames = None
     abs_read_only_fnames = None
     repo = None
@@ -917,6 +920,7 @@ class Coder:
         self.num_reflections = 0
         self.malformed_edits_in_message = 0
         self.current_user_message = None
+        self.format_fallback_requested = False
         self.lint_outcome = None
         self.test_outcome = None
         self.shell_commands = []
@@ -1031,6 +1035,7 @@ class Coder:
     def run_one(self, user_message, preproc):
         self.init_before_message()
         self.current_user_message = user_message
+        history_before = list(self.done_messages), list(self.cur_messages)
 
         previous_auto_effort = self.main_model.last_auto_effort
         auto_effort = None
@@ -1048,6 +1053,19 @@ class Coder:
         while message:
             self.reflected_message = None
             list(self.send_message(message))
+
+            # Raised here, not in apply_updates(), so that send_message() has already
+            # committed the blocks that did apply
+            if self.format_fallback_requested:
+                # Don't show the new format the failed replies
+                self.done_messages, self.cur_messages = history_before
+                self.io.tool_warning(
+                    _(
+                        "The model produced malformed edits twice; switching to the whole edit"
+                        " format for this session."
+                    )
+                )
+                raise SwitchCoder(edit_format="whole", retry_message=self.current_user_message)
 
             if not self.reflected_message:
                 break
@@ -2715,35 +2733,21 @@ class Coder:
 
     def maybe_fallback_to_whole_format(self):
         """Small local models often emit malformed edit blocks. After the second malformed
-        edit in one user message, switch to the "whole" edit format (once per session) and
-        retry the same user message. main() performs the switch and re-runs the message.
+        edit in one user message, ask for a switch to the "whole" edit format and a retry.
         """
         self.malformed_edits_in_message += 1
-        if self.malformed_edits_in_message < 2 or self.current_user_message is None:
+        if not self.allow_format_fallback or self.malformed_edits_in_message < 2:
             return
-        if self.edit_format not in ("diff", "diff-fenced", "udiff", "patch", "editor-diff"):
-            return
-        if getattr(self.io, "malformed_edit_fallback_used", False):
+        if self.edit_format not in ("diff", "diff-fenced", "udiff", "patch"):
             return
 
         name = self.main_model.name or ""
-        is_local = local_model_preset(name) is not None or name.startswith(
+        if local_model_preset(name) is None and not name.startswith(
             ("ollama/", "ollama_chat/", "lm_studio/")
-        )
-        if not is_local:
+        ):
             return
 
-        self.io.malformed_edit_fallback_used = True
-        self.io.tool_warning(
-            _(
-                "The model produced malformed edits twice; switching to the whole edit format"
-                " for this session."
-            )
-        )
-        raise SwitchCoder(
-            edit_format="whole",
-            retry_message=self.current_user_message,
-        )
+        self.format_fallback_requested = True
 
     def parse_partial_args(self):
         # dump(self.partial_response_function_call)
